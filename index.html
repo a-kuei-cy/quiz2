@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>閱讀測驗題自動生成器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700;900&family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:     #1a1208;
+    --paper:   #faf7f2;
+    --paper2:  #f3ede2;
+    --paper3:  #ebe3d4;
+    --gold:    #c07d1a;
+    --gold-l:  #f5c842;
+    --gold-p:  #fef7e0;
+    --teal:    #1a6b6b;
+    --teal-l:  #3db8b8;
+    --teal-p:  #e0f5f5;
+    --ruby:    #b5271e;
+    --ruby-p:  #fdecea;
+    --violet:  #5b3fa0;
+    --violet-p:#f0ecfb;
+    --muted:   #7a6a50;
+    --border:  rgba(80,55,20,.13);
+    --shadow:  0 2px 16px rgba(20,12,2,.10);
+    --shadow2: 0 6px 32px rgba(20,12,2,.14);
+    --r1: 8px; --r2: 14px; --r3: 20px; --r4: 28px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* 背景裝飾 */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 10% 20%, rgba(192,125,26,.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 60% at 90% 80%, rgba(26,107,107,.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    position: relative; z-index: 10;
+    background: linear-gradient(135deg, #1a1208 0%, #2d1f08 50%, #0f2929 100%);
+    padding: 2.5rem 1.5rem 2rem;
+    text-align: center;
+    overflow: hidden;
+  }
+  header::before {
+    content: 'PIRLS';
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(5rem, 20vw, 10rem);
+    font-weight: 500;
+    color: rgba(255,255,255,.03);
+    letter-spacing: .3em;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .header-badge {
+    display: inline-block;
+    background: rgba(192,125,26,.2);
+    border: 1px solid rgba(192,125,26,.4);
+    color: var(--gold-l);
+    font-size: .72rem;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: .12em;
+    padding: .28rem .75rem;
+    border-radius: 20px;
+    margin-bottom: 1rem;
+  }
+  header h1 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: clamp(1.5rem, 5vw, 2.5rem);
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.3;
+    margin-bottom: .5rem;
+  }
+  header h1 span { color: var(--gold-l); }
+  header p {
+    color: rgba(255,255,255,.55);
+    font-size: .88rem;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* ─── STEPS BAR ─── */
+  .steps-bar {
+    position: relative; z-index: 10;
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    background: var(--paper2);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    padding: 0 1rem;
+  }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .9rem 1.2rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    border-bottom: 2.5px solid transparent;
+    transition: all .2s;
+  }
+  .step-item.active {
+    color: var(--gold);
+    border-bottom-color: var(--gold);
+  }
+  .step-item.done { color: var(--teal); }
+  .step-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--paper3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem;
+    font-family: 'DM Mono', monospace;
+    flex-shrink: 0;
+    transition: all .2s;
+  }
+  .step-item.active .step-num { background: var(--gold); color: #fff; }
+  .step-item.done .step-num { background: var(--teal); color: #fff; }
+
+  /* ─── MAIN ─── */
+  main {
+    position: relative; z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  .panel {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--r3);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+    animation: fadeUp .4s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(16px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1.1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--paper);
+  }
+  .panel-icon {
+    width: 36px; height: 36px;
+    border-radius: var(--r1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .pi-gold { background: var(--gold-p); }
+  .pi-teal { background: var(--teal-p); }
+  .pi-violet { background: var(--violet-p); }
+  .panel-title {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .panel-sub { font-size: .78rem; color: var(--muted); margin-top: .1rem; }
+  .panel-body { padding: 1.5rem; }
+
+  /* ─── FORM ─── */
+  textarea, select, input[type=text] {
+    width: 100%;
+    background: var(--paper);
+    border: 1.5px solid var(--border);
+    border-radius: var(--r2);
+    padding: .85rem 1rem;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: .9rem;
+    color: var(--ink);
+    transition: border-color .2s, box-shadow .2s;
+    outline: none;
+    resize: vertical;
+  }
+  textarea:focus, select:focus, input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(192,125,26,.12);
+  }
+  textarea { min-height: 200px; line-height: 1.8; }
+  .char-count {
+    text-align: right;
+    font-size: .75rem;
+    color: var(--muted);
+    margin-top: .4rem;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .grade-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: .65rem;
+    margin-bottom: 1rem;
+  }
+  .grade-btn {
+    border: 1.5px solid var(--border);
+    border-radius: var(--r2);
+    background: var(--paper);
+    padding: .7rem .5rem;
+    cursor: pointer;
+    text-align: center;
+    transition: all .18s;
+    font-family: 'Noto Sans TC', sans-serif;
+  }
+  .grade-btn:hover { border-color: var(--gold); background: var(--gold-p); }
+  .grade-btn.selected {
+    border-color: var(--gold);
+    background: var(--gold-p);
+    box-shadow: 0 0 0 3px rgba(192,125,26,.15);
+  }
+  .grade-icon { font-size: 1.4rem; display: block; margin-bottom: .2rem; }
+  .grade-name { font-size: .78rem; font-weight: 600; color: var(--ink); }
+  .grade-desc { font-size: .68rem; color: var(--muted); }
+
+  .options-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-bottom: 1rem;
+  }
+  .opt-chip {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .45rem .9rem;
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    font-size: .8rem;
+    font-weight: 500;
+    cursor: pointer;
+    background: var(--paper);
+    transition: all .18s;
+    user-select: none;
+  }
+  .opt-chip:hover { border-color: var(--teal); background: var(--teal-p); }
+  .opt-chip.selected {
+    border-color: var(--teal);
+    background: var(--teal-p);
+    color: var(--teal);
+  }
+  .opt-chip input { display: none; }
+
+  /* ─── GENERATE BTN ─── */
+  .gen-btn {
+    width: 100%;
+    padding: 1rem;
+    background: linear-gradient(135deg, var(--gold) 0%, #e09420 100%);
+    color: #fff;
+    border: none;
+    border-radius: var(--r2);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .6rem;
+    transition: all .2s;
+    box-shadow: 0 4px 16px rgba(192,125,26,.35);
+    position: relative;
+    overflow: hidden;
+  }
+  .gen-btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,.15) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .gen-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(192,125,26,.45); }
+  .gen-btn:active { transform: translateY(0); }
+  .gen-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+  /* ─── LOADING ─── */
+  .loading-panel {
+    text-align: center;
+    padding: 3rem 2rem;
+    display: none;
+  }
+  .loading-panel.show { display: block; }
+  .loader-ring {
+    width: 56px; height: 56px;
+    border: 4px solid var(--paper3);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    margin: 0 auto 1.2rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-steps { list-style: none; text-align: left; max-width: 280px; margin: 1.5rem auto 0; }
+  .loading-steps li {
+    font-size: .82rem;
+    color: var(--muted);
+    padding: .3rem 0;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    transition: color .3s;
+  }
+  .loading-steps li.done { color: var(--teal); }
+  .loading-steps li.active { color: var(--gold); font-weight: 600; }
+  .ls-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  /* ─── RESULT ─── */
+  #resultPanel { display: none; }
+  #resultPanel.show { display: block; }
+
+  .pirls-legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: .65rem;
+    margin-bottom: 1.5rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .75rem;
+    border-radius: var(--r1);
+    font-size: .78rem;
+  }
+  .l1 { background: rgba(192,125,26,.08); }
+  .l2 { background: rgba(26,107,107,.08); }
+  .l3 { background: rgba(91,63,160,.08); }
+  .l4 { background: rgba(181,39,30,.08); }
+  .legend-dot {
+    width: 24px; height: 24px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .8rem;
+    flex-shrink: 0;
+  }
+  .d1 { background: var(--gold-p); }
+  .d2 { background: var(--teal-p); }
+  .d3 { background: var(--violet-p); }
+  .d4 { background: var(--ruby-p); }
+  .legend-txt strong { display: block; font-weight: 700; color: var(--ink); margin-bottom: .1rem; }
+
+  /* ─── QUESTION CARD ─── */
+  .q-card {
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    margin-bottom: 1rem;
+    overflow: hidden;
+    animation: fadeUp .35s ease both;
+    transition: box-shadow .2s;
+  }
+  .q-card:hover { box-shadow: var(--shadow2); }
+  .q-head {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .85rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+  .q-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: .85rem;
+    font-weight: 500;
+    flex-shrink: 0;
+    color: #fff;
+  }
+  .t1 .q-num { background: var(--gold); }
+  .t2 .q-num { background: var(--teal); }
+  .t3 .q-num { background: var(--violet); }
+  .t4 .q-num { background: var(--ruby); }
+  .q-tag {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    padding: .2rem .55rem;
+    border-radius: 12px;
+  }
+  .tag1 { background: var(--gold-p); color: var(--gold); }
+  .tag2 { background: var(--teal-p); color: var(--teal); }
+  .tag3 { background: var(--violet-p); color: var(--violet); }
+  .tag4 { background: var(--ruby-p); color: var(--ruby); }
+  .q-text {
+    font-size: .9rem;
+    font-weight: 600;
+    flex: 1;
+    line-height: 1.5;
+  }
+  .q-toggle { color: var(--muted); font-size: .8rem; transition: transform .2s; }
+  .q-card.open .q-toggle { transform: rotate(180deg); }
+  .q-body {
+    padding: 1rem 1.2rem;
+    display: none;
+  }
+  .q-card.open .q-body { display: block; }
+
+  .options-list { list-style: none; margin-bottom: 1rem; }
+  .options-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .55rem .8rem;
+    border-radius: var(--r1);
+    font-size: .86rem;
+    margin-bottom: .35rem;
+    transition: background .15s;
+    cursor: default;
+  }
+  .options-list li:hover { background: var(--paper2); }
+  .options-list li.answer { background: rgba(26,107,107,.1); color: var(--teal); font-weight: 600; }
+  .opt-label {
+    font-family: 'DM Mono', monospace;
+    font-size: .78rem;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--paper3);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: .05rem;
+  }
+  .options-list li.answer .opt-label { background: var(--teal); color: #fff; }
+
+  .q-explain {
+    background: var(--paper);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 var(--r1) var(--r1) 0;
+    padding: .7rem .9rem;
+    font-size: .8rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .q-explain strong { color: var(--ink); display: block; margin-bottom: .2rem; font-size: .78rem; }
+
+  /* ─── ACTION BAR ─── */
+  .action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-top: 1.5rem;
+  }
+  .act-btn {
+    flex: 1;
+    min-width: 120px;
+    padding: .75rem 1rem;
+    border-radius: var(--r2);
+    border: 1.5px solid var(--border);
+    background: var(--paper);
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    transition: all .18s;
+    color: var(--ink);
+  }
+  .act-btn:hover { background: var(--paper3); transform: translateY(-1px); }
+  .act-btn.primary {
+    background: linear-gradient(135deg, var(--teal) 0%, #0f4545 100%);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 3px 12px rgba(26,107,107,.3);
+  }
+  .act-btn.primary:hover { box-shadow: 0 5px 18px rgba(26,107,107,.4); }
+
+  /* ─── SUMMARY STATS ─── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: .65rem;
+    margin-bottom: 1.5rem;
+  }
+  .stat-box {
+    text-align: center;
+    padding: .85rem .5rem;
+    border-radius: var(--r2);
+    border: 1px solid var(--border);
+  }
+  .stat-box .s-num {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 1.6rem;
+    font-weight: 900;
+    display: block;
+  }
+  .stat-box .s-lbl { font-size: .7rem; color: var(--muted); }
+  .sb1 { background: var(--gold-p); } .sb1 .s-num { color: var(--gold); }
+  .sb2 { background: var(--teal-p); } .sb2 .s-num { color: var(--teal); }
+  .sb3 { background: var(--violet-p); } .sb3 .s-num { color: var(--violet); }
+  .sb4 { background: var(--ruby-p); } .sb4 .s-num { color: var(--ruby); }
+
+  /* ─── PRINT ─── */
+  .print-header { display: none; }
+  @media print {
+    body { background: #fff; }
+    body::before, header, .steps-bar, .panel:first-of-type, #optPanel,
+    .action-bar, .q-toggle { display: none !important; }
+    .print-header { display: block; margin-bottom: 1.5rem; }
+    .print-header h2 { font-family: 'Noto Serif TC', serif; font-size: 1.3rem; }
+    .q-body { display: block !important; }
+    .q-card { break-inside: avoid; }
+    .options-list li.answer { background: none; font-weight: 700; }
+    .options-list li.answer .opt-label { background: #000; color: #fff; }
+    main { padding: 0; }
+    #resultPanel { display: block !important; }
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 600px) {
+    header { padding: 2rem 1rem 1.5rem; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .pirls-legend { grid-template-columns: 1fr 1fr; }
+    .panel-body { padding: 1rem; }
+    .q-head { padding: .75rem 1rem; }
+    .q-body { padding: .85rem 1rem; }
+    .grade-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 400px) {
+    .grade-grid { grid-template-columns: repeat(2, 1fr); }
+    .pirls-legend { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* error */
+  .err-box {
+    background: var(--ruby-p);
+    border: 1px solid rgba(181,39,30,.2);
+    border-radius: var(--r2);
+    padding: 1rem 1.2rem;
+    font-size: .85rem;
+    color: var(--ruby);
+    display: none;
+    margin-top: 1rem;
+  }
+  .err-box.show { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-badge">✦ PIRLS 四層次閱讀理解</div>
+  <h1>閱讀測驗<span>一鍵生成</span>✨</h1>
+  <p>貼上文章，選擇年級，AI 自動依據 PIRLS 閱讀四層次設計高品質測驗題</p>
+</header>
+
+<nav class="steps-bar">
+  <div class="step-item active" id="stp1"><span class="step-num">1</span>貼上文章 📝</div>
+  <div class="step-item" id="stp2"><span class="step-num">2</span>選擇年級 🧑‍🏫</div>
+  <div class="step-item" id="stp3"><span class="step-num">3</span>生成題目 ✨</div>
+</nav>
+
+<main>
+
+  <!-- STEP 1 貼上文章 -->
+  <div class="panel" id="step1Panel">
+    <div class="panel-head">
+      <div class="panel-icon pi-gold">📝</div>
+      <div>
+        <div class="panel-title">步驟 1：貼上文章</div>
+        <div class="panel-sub">支援各類文體：記敘文、說明文、議論文、詩歌…</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      <textarea id="articleText" placeholder="請在此貼上文章內容（建議 200 字以上，題目品質更好）&#10;&#10;例如：&#10;小明每天放學後都會去圖書館看書。他最喜歡的書是科幻小說，因為那些故事讓他想像未來的世界……" oninput="updateCharCount()"></textarea>
+      <div class="char-count"><span id="charCount">0</span> 字</div>
+    </div>
+  </div>
+
+  <!-- STEP 2 選擇年級與設定 -->
+  <div class="panel" id="step2Panel">
+    <div class="panel-head">
+      <div class="panel-icon pi-teal">🧑‍🏫</div>
+      <div>
+        <div class="panel-title">步驟 2：選擇年級與題目設定</div>
+        <div class="panel-sub">依年級調整難度與詞彙深度</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="grade-grid">
+        <label class="grade-btn" onclick="selectGrade(this,'1-2')">
+          <span class="grade-icon">🌱</span>
+          <span class="grade-name">一、二年級</span>
+          <span class="grade-desc">基礎理解</span>
+        </label>
+        <label class="grade-btn" onclick="selectGrade(this,'3-4')">
+          <span class="grade-icon">📗</span>
+          <span class="grade-name">三、四年級</span>
+          <span class="grade-desc">延伸思考</span>
+        </label>
+        <label class="grade-btn" onclick="selectGrade(this,'5-6')">
+          <span class="grade-icon">🔍</span>
+          <span class="grade-name">五、六年級</span>
+          <span class="grade-desc">批判分析</span>
+        </label>
+        <label class="grade-btn" onclick="selectGrade(this,'7-9')">
+          <span class="grade-icon">🎓</span>
+          <span class="grade-name">國中</span>
+          <span class="grade-desc">深度評鑑</span>
+        </label>
+        <label class="grade-btn" onclick="selectGrade(this,'10-12')">
+          <span class="grade-icon">🏛️</span>
+          <span class="grade-name">高中</span>
+          <span class="grade-desc">統整詮釋</span>
+        </label>
+      </div>
+
+      <div style="margin-top:.5rem;margin-bottom:.4rem;font-size:.82rem;font-weight:700;color:var(--muted)">題目數量</div>
+      <div class="options-row" id="qCountOpts">
+        <label class="opt-chip" onclick="selectOpt('qCount',this,'5')"><input type="radio" name="qCount" value="5">5 題</label>
+        <label class="opt-chip selected" onclick="selectOpt('qCount',this,'8')"><input type="radio" name="qCount" value="8" checked>8 題</label>
+        <label class="opt-chip" onclick="selectOpt('qCount',this,'10')"><input type="radio" name="qCount" value="10">10 題</label>
+        <label class="opt-chip" onclick="selectOpt('qCount',this,'12')"><input type="radio" name="qCount" value="12">12 題</label>
+      </div>
+
+      <div style="margin-bottom:.4rem;font-size:.82rem;font-weight:700;color:var(--muted)">選項數</div>
+      <div class="options-row" id="optCountOpts">
+        <label class="opt-chip" onclick="selectOpt('optCount',this,'3')"><input type="radio" name="optCount" value="3">3 選項</label>
+        <label class="opt-chip selected" onclick="selectOpt('optCount',this,'4')"><input type="radio" name="optCount" value="4" checked>4 選項</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3 生成 -->
+  <div class="panel" id="step3Panel">
+    <div class="panel-head">
+      <div class="panel-icon pi-violet">✨</div>
+      <div>
+        <div class="panel-title">步驟 3：一鍵生成題目</div>
+        <div class="panel-sub">AI 自動分析文體並依 PIRLS 四層次設計題目</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      <button class="gen-btn" onclick="generate()" id="genBtn">
+        <span>✨</span> 開始生成測驗題
+      </button>
+      <div class="err-box" id="errBox"></div>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="panel loading-panel" id="loadingPanel">
+    <div class="panel-body" style="text-align:center;padding:2.5rem 1.5rem">
+      <div class="loader-ring"></div>
+      <div style="font-family:'Noto Serif TC',serif;font-size:1.05rem;font-weight:700;margin-bottom:.4rem">AI 正在分析文章…</div>
+      <div style="font-size:.82rem;color:var(--muted)">依據 PIRLS 四層次設計高品質題目</div>
+      <ul class="loading-steps" id="loadingSteps">
+        <li id="ls1"><span class="ls-dot"></span>分析文體與主題…</li>
+        <li id="ls2"><span class="ls-dot"></span>識別關鍵詞彙與概念…</li>
+        <li id="ls3"><span class="ls-dot"></span>設計直接提取題（層次一）…</li>
+        <li id="ls4"><span class="ls-dot"></span>設計推論理解題（層次二）…</li>
+        <li id="ls5"><span class="ls-dot"></span>設計詮釋整合題（層次三）…</li>
+        <li id="ls6"><span class="ls-dot"></span>設計評鑑反思題（層次四）…</li>
+        <li id="ls7"><span class="ls-dot"></span>調整難度與鑑別度…</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="resultPanel">
+    <div class="print-header">
+      <h2 id="printTitle">閱讀測驗</h2>
+      <p id="printMeta" style="font-size:.85rem;color:#555"></p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-icon pi-teal">📊</div>
+        <div>
+          <div class="panel-title">題目概覽</div>
+          <div class="panel-sub" id="resultMeta"></div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="stats-row">
+          <div class="stat-box sb1"><span class="s-num" id="st1">0</span><div class="s-lbl">直接提取</div></div>
+          <div class="stat-box sb2"><span class="s-num" id="st2">0</span><div class="s-lbl">推論理解</div></div>
+          <div class="stat-box sb3"><span class="s-num" id="st3">0</span><div class="s-lbl">詮釋整合</div></div>
+          <div class="stat-box sb4"><span class="s-num" id="st4">0</span><div class="s-lbl">評鑑反思</div></div>
+        </div>
+        <div class="pirls-legend">
+          <div class="legend-item l1"><div class="legend-dot d1">①</div><div class="legend-txt"><strong>直接提取</strong>找出文章明確陳述的資訊</div></div>
+          <div class="legend-item l2"><div class="legend-dot d2">②</div><div class="legend-txt"><strong>推論理解</strong>推論未明確說明的含意</div></div>
+          <div class="legend-item l3"><div class="legend-dot d3">③</div><div class="legend-txt"><strong>詮釋整合</strong>整合多段資訊詮釋意義</div></div>
+          <div class="legend-item l4"><div class="legend-dot d4">④</div><div class="legend-txt"><strong>評鑑反思</strong>評估文章觀點與寫作手法</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-icon pi-gold">📋</div>
+        <div>
+          <div class="panel-title">測驗題目</div>
+          <div class="panel-sub">點擊題目可展開查看選項與解析</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div id="questionList"></div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="act-btn" onclick="regenerate()">🔄 重新生成</button>
+      <button class="act-btn" onclick="toggleAnswers()">👁 顯示／隱藏答案</button>
+      <button class="act-btn" onclick="copyAll()">📋 複製全部題目</button>
+      <button class="act-btn primary" onclick="printQuiz()">🖨️ 列印 / 存 PDF</button>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ── State ── */
+var selectedGrade = '5-6';
+var qCount = 8;
+var optCount = 4;
+var showAnswers = true;
+var lastQuestions = [];
+
+/* ── Char count ── */
+function updateCharCount() {
+  document.getElementById('charCount').textContent = document.getElementById('articleText').value.length;
+}
+
+/* ── Grade select ── */
+function selectGrade(el, grade) {
+  document.querySelectorAll('.grade-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedGrade = grade;
+}
+
+/* ── Opt chip ── */
+function selectOpt(name, el, val) {
+  el.closest('.options-row').querySelectorAll('.opt-chip').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  if (name === 'qCount') qCount = parseInt(val);
+  if (name === 'optCount') optCount = parseInt(val);
+}
+
+/* ── Steps ── */
+function setStep(n) {
+  ['stp1','stp2','stp3'].forEach((id,i) => {
+    var el = document.getElementById(id);
+    el.className = 'step-item' + (i+1 < n ? ' done' : i+1 === n ? ' active' : '');
+  });
+}
+
+/* ── Loading animation ── */
+function animateLoading() {
+  var steps = ['ls1','ls2','ls3','ls4','ls5','ls6','ls7'];
+  var i = 0;
+  var iv = setInterval(function() {
+    if (i > 0) document.getElementById(steps[i-1]).className = 'done';
+    if (i < steps.length) {
+      document.getElementById(steps[i]).className = 'active';
+      i++;
+    } else {
+      clearInterval(iv);
+    }
+  }, 550);
+}
+
+/* ── Grade label ── */
+function gradeLabel(g) {
+  var m = { '1-2':'一、二年級', '3-4':'三、四年級', '5-6':'五、六年級', '7-9':'國中', '10-12':'高中' };
+  return m[g] || g;
+}
+
+/* ── Generate ── */
+async function generate() {
+  var article = document.getElementById('articleText').value.trim();
+  if (!article || article.length < 50) {
+    showErr('請貼上至少 50 字的文章內容');
+    return;
+  }
+  if (!selectedGrade) {
+    showErr('請選擇學生年級');
+    return;
+  }
+
+  setStep(3);
+  hideErr();
+  document.getElementById('step1Panel').style.opacity = '.5';
+  document.getElementById('step2Panel').style.opacity = '.5';
+  document.getElementById('step3Panel').style.opacity = '.5';
+  document.getElementById('loadingPanel').className = 'panel loading-panel show';
+  document.getElementById('resultPanel').style.display = 'none';
+  document.getElementById('genBtn').disabled = true;
+
+  // reset loading steps
+  ['ls1','ls2','ls3','ls4','ls5','ls6','ls7'].forEach(id => {
+    document.getElementById(id).className = '';
+  });
+  animateLoading();
+
+  var gradeDesc = gradeLabel(selectedGrade);
+  var prompt = buildPrompt(article, gradeDesc);
+
+  try {
+    var res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 4000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    var data = await res.json();
+    var text = data.content && data.content[0] && data.content[0].text;
+    if (!text) throw new Error('API 回應異常');
+
+    var questions = parseQuestions(text);
+    if (!questions.length) throw new Error('無法解析題目，請重試');
+
+    lastQuestions = questions;
+    renderResult(questions, article, gradeDesc);
+  } catch(e) {
+    showErr('生成失敗：' + e.message);
+    document.getElementById('loadingPanel').className = 'panel loading-panel';
+    document.getElementById('genBtn').disabled = false;
+    document.getElementById('step1Panel').style.opacity = '1';
+    document.getElementById('step2Panel').style.opacity = '1';
+    document.getElementById('step3Panel').style.opacity = '1';
+    setStep(1);
+  }
+}
+
+function buildPrompt(article, gradeDesc) {
+  var optLetters = ['A','B','C','D'].slice(0, optCount).join('、');
+  return `你是一位專業的國語文教師，請依據 PIRLS 閱讀四層次，為以下文章設計 ${qCount} 道選擇題測驗，適合【${gradeDesc}】學生作答。
+
+【文章內容】
+${article}
+
+【設計要求】
+1. 依據 PIRLS 四個層次，每個層次至少 1 題：
+   - 層次一（直接提取）：找出文章中明確陳述的資訊
+   - 層次二（推論理解）：推論文中未明確說明的含意或關係
+   - 層次三（詮釋整合）：整合多段資訊，詮釋整體意義或文章結構
+   - 層次四（評鑑反思）：評估作者觀點、寫作技巧或連結個人經驗
+2. 共 ${qCount} 題，每題 ${optCount} 個選項（${optLetters}），只有一個正確答案
+3. 干擾選項要有鑑別度，避免明顯錯誤
+4. 依照年級調整詞彙難度與題幹複雜度
+
+【輸出格式】（嚴格遵守 JSON 格式，不要加其他文字）
+\`\`\`json
+[
+  {
+    "level": 1,
+    "levelName": "直接提取",
+    "question": "題目文字",
+    "options": ["A. 選項一", "B. 選項二", "C. 選項三"${optCount===4?', "D. 選項四"':''}],
+    "answer": "A",
+    "explain": "解析說明（2-3句，說明為何正確及其他選項錯誤原因）"
+  }
+]
+\`\`\``;
+}
+
+function parseQuestions(text) {
+  try {
+    var match = text.match(/```json\s*([\s\S]*?)```/);
+    var jsonStr = match ? match[1].trim() : text.trim();
+    // 嘗試找 JSON 陣列
+    var arrMatch = jsonStr.match(/\[[\s\S]*\]/);
+    if (arrMatch) jsonStr = arrMatch[0];
+    return JSON.parse(jsonStr);
+  } catch(e) {
+    // fallback: try without code fence
+    try {
+      var arr = text.match(/\[[\s\S]*\]/);
+      if (arr) return JSON.parse(arr[0]);
+    } catch(e2) {}
+    return [];
+  }
+}
+
+function renderResult(questions, article, gradeDesc) {
+  document.getElementById('loadingPanel').className = 'panel loading-panel';
+  document.getElementById('genBtn').disabled = false;
+  document.getElementById('step1Panel').style.opacity = '1';
+  document.getElementById('step2Panel').style.opacity = '1';
+  document.getElementById('step3Panel').style.opacity = '1';
+
+  // stats
+  var counts = [0,0,0,0];
+  questions.forEach(q => { if (q.level >= 1 && q.level <= 4) counts[q.level-1]++; });
+  ['st1','st2','st3','st4'].forEach((id,i) => { document.getElementById(id).textContent = counts[i]; });
+
+  document.getElementById('resultMeta').textContent =
+    gradeDesc + '・共 ' + questions.length + ' 題・' +
+    '文章 ' + article.length + ' 字';
+  document.getElementById('printTitle').textContent = '閱讀測驗（' + gradeDesc + '）';
+  document.getElementById('printMeta').textContent = '共 ' + questions.length + ' 題';
+
+  // render questions
+  var html = '';
+  var tagClass = ['tag1','tag2','tag3','tag4'];
+  var cardClass = ['t1','t2','t3','t4'];
+  var levelEmoji = ['①','②','③','④'];
+
+  questions.forEach(function(q, i) {
+    var lvl = (q.level || 1) - 1;
+    var opts = (q.options || []).map(function(opt, oi) {
+      var letter = opt.charAt(0);
+      var isAns = letter === q.answer;
+      return '<li class="' + (isAns ? 'answer' : '') + '" data-ans="' + isAns + '">' +
+        '<span class="opt-label">' + letter + '</span>' +
+        '<span>' + opt.slice(2).trim() + '</span>' +
+        '</li>';
+    }).join('');
+
+    html += '<div class="q-card ' + cardClass[lvl] + '" id="qc'+i+'">' +
+      '<div class="q-head" onclick="toggleQ('+i+')">' +
+        '<span class="q-num">' + (i+1) + '</span>' +
+        '<span class="q-tag ' + tagClass[lvl] + '">' + levelEmoji[lvl] + ' ' + (q.levelName || '') + '</span>' +
+        '<span class="q-text">' + q.question + '</span>' +
+        '<span class="q-toggle">▼</span>' +
+      '</div>' +
+      '<div class="q-body">' +
+        '<ul class="options-list">' + opts + '</ul>' +
+        (q.explain ? '<div class="q-explain"><strong>💡 解析</strong>' + q.explain + '</div>' : '') +
+      '</div>' +
+    '</div>';
+  });
+
+  document.getElementById('questionList').innerHTML = html;
+  document.getElementById('resultPanel').style.display = 'block';
+  document.getElementById('resultPanel').style.animation = 'fadeUp .4s ease both';
+
+  // default: show all open with answers hidden
+  showAnswers = true;
+  toggleAnswers();
+  // open first question
+  toggleQ(0);
+
+  setStep(3);
+  document.getElementById('resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toggleQ(i) {
+  var card = document.getElementById('qc'+i);
+  if (card) card.classList.toggle('open');
+}
+
+function toggleAnswers() {
+  showAnswers = !showAnswers;
+  document.querySelectorAll('.options-list li').forEach(function(li) {
+    var isAns = li.getAttribute('data-ans') === 'true';
+    if (isAns) {
+      li.className = showAnswers ? 'answer' : '';
+      li.querySelector('.opt-label').style.background = showAnswers ? '' : '';
+    }
+  });
+  document.querySelectorAll('.q-explain').forEach(function(el) {
+    el.style.display = showAnswers ? 'block' : 'none';
+  });
+}
+
+function regenerate() {
+  document.getElementById('resultPanel').style.display = 'none';
+  setStep(1);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function copyAll() {
+  if (!lastQuestions.length) return;
+  var text = '閱讀測驗\n' + '='.repeat(30) + '\n\n';
+  lastQuestions.forEach(function(q, i) {
+    text += (i+1) + '. 【' + q.levelName + '】' + q.question + '\n';
+    (q.options || []).forEach(function(opt) { text += '   ' + opt + '\n'; });
+    text += '   答案：' + q.answer + '\n';
+    if (q.explain) text += '   解析：' + q.explain + '\n';
+    text += '\n';
+  });
+  navigator.clipboard.writeText(text).then(function() {
+    alert('✅ 已複製到剪貼簿！');
+  }).catch(function() {
+    alert('複製失敗，請手動選取文字複製。');
+  });
+}
+
+function printQuiz() {
+  // open all cards for print
+  document.querySelectorAll('.q-card').forEach(c => c.classList.add('open'));
+  showAnswers = true;
+  toggleAnswers(); toggleAnswers(); // ensure shown
+  window.print();
+}
+
+function showErr(msg) {
+  var el = document.getElementById('errBox');
+  el.textContent = '⚠️ ' + msg;
+  el.className = 'err-box show';
+}
+function hideErr() {
+  document.getElementById('errBox').className = 'err-box';
+}
+
+// Init: default grade selection
+document.querySelector('.grade-btn:nth-child(3)').classList.add('selected');
+</script>
+</body>
+</html>
